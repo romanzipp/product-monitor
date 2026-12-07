@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"product-monitor/internal/model"
@@ -19,14 +20,15 @@ import (
 // is available and one result per listed re:sale offer. resaleOffersAvailable is not
 // used: it reads true while the page shows no offers.
 type KrasserStoffSource struct {
-	client *http.Client
-	shop   string   // shop slug in the API path, e.g. "casperxo"
-	urls   []string // event page URLs
+	client  *http.Client
+	shop    string   // shop slug in the API path, e.g. "casperxo"
+	urls    []string // event page URLs
+	tickets []string // ticket type names (variant descriptions) to alert on; empty = whole event
 }
 
 // NewKrasserStoff builds a source for the given event URLs of one shop.
-func NewKrasserStoff(client *http.Client, shop string, urls []string) *KrasserStoffSource {
-	return &KrasserStoffSource{client: client, shop: shop, urls: urls}
+func NewKrasserStoff(client *http.Client, shop string, urls []string, tickets []string) *KrasserStoffSource {
+	return &KrasserStoffSource{client: client, shop: shop, urls: urls, tickets: tickets}
 }
 
 func (s *KrasserStoffSource) Name() string { return "krasserstoff" }
@@ -48,7 +50,7 @@ func (s *KrasserStoffSource) Check(ctx context.Context) ([]model.Availability, e
 	return out, nil
 }
 
-const krasserStoffQuery = `query($id: ID!) { event(id: $id) { id descriptiveName available price resaleOffers(first: 50) { nodes { id price buyerFeeWithTaxes bought } } } }`
+const krasserStoffQuery = `query($id: ID!) { event(id: $id) { id descriptiveName available price productVariants(first: 50) { nodes { description available price } } resaleOffers(first: 50) { nodes { id price buyerFeeWithTaxes bought } } } }`
 
 type krasserStoffResponse struct {
 	Data struct {
@@ -57,7 +59,14 @@ type krasserStoffResponse struct {
 			DescriptiveName string   `json:"descriptiveName"`
 			Available       bool     `json:"available"`
 			Price           *float64 `json:"price"`
-			ResaleOffers    struct {
+			ProductVariants struct {
+				Nodes []struct {
+					Description string   `json:"description"`
+					Available   bool     `json:"available"`
+					Price       *float64 `json:"price"`
+				} `json:"nodes"`
+			} `json:"productVariants"`
+			ResaleOffers struct {
 				Nodes []struct {
 					ID                string  `json:"id"`
 					Price             float64 `json:"price"`
@@ -119,13 +128,26 @@ func (s *KrasserStoffSource) checkOne(ctx context.Context, eventURL string) ([]m
 		return nil, fmt.Errorf("%s: event not found", slug)
 	}
 
+	// event.available reads true before the sale opens, so with tickets set only the
+	// matching ticket types count.
+	available, price := ev.Available, ev.Price
+	if len(s.tickets) > 0 {
+		available = false
+		for _, v := range ev.ProductVariants.Nodes {
+			if v.Available && slices.Contains(s.tickets, v.Description) {
+				available, price = true, v.Price
+				break
+			}
+		}
+	}
+
 	out := make([]model.Availability, 0)
-	if ev.Available {
+	if available {
 		out = append(out, model.Availability{
 			Source:    s.Name(),
 			StoreName: "Tickets " + ev.DescriptiveName,
 			Stock:     1,
-			Price:     ev.Price,
+			Price:     price,
 			URL:       pageURL,
 			Channel:   model.ChannelOnline,
 			Key:       s.Name() + ":" + ev.ID,

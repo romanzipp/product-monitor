@@ -184,7 +184,7 @@ func main() {
 			add(source.NewShopifyCollection(httpClient, flareSolverr, s.ShopifyCollection.URLs, s.ShopifyCollection.StoreName))
 		}
 		if s.KrasserStoff != nil {
-			add(source.NewKrasserStoff(httpClient, s.KrasserStoff.Shop, s.KrasserStoff.URLs))
+			add(source.NewKrasserStoff(httpClient, s.KrasserStoff.Shop, s.KrasserStoff.URLs, s.KrasserStoff.Tickets))
 		}
 
 		if len(sources) == 0 {

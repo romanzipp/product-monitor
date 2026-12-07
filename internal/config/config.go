@@ -128,8 +128,9 @@ type ProductSources struct {
 	} `yaml:"shopifyCollection"`
 	// KrasserStoff alerts on regular and re:sale tickets for Krasser Stoff shop events.
 	KrasserStoff *struct {
-		Shop string   `yaml:"shop"`
-		URLs []string `yaml:"urls"`
+		Shop    string   `yaml:"shop"`
+		URLs    []string `yaml:"urls"`
+		Tickets []string `yaml:"tickets"`
 	} `yaml:"krasserstoff"`
 }
 

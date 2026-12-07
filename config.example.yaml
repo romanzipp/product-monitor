@@ -167,8 +167,10 @@ products:
     checkInterval: 5m
     sources:
       # shop = slug in the API path: "casperxo" for shop.casperxo.com, "krasserstoff" for krasserstoff.com.
+      # tickets (optional) = only alert on these ticket types (exact names from the event page, e.g. "Normalpreis").
       krasserstoff:
         shop: casperxo
+        tickets: [ "Normalpreis" ]
         urls:
           - https://shop.casperxo.com/events/zurueck-zuhause-2026-xoxo-zwei-naechte-in-voller-laenge-lokschuppen-samstag
           - https://shop.casperxo.com/events/zurueck-zuhause-2026-xoxo-zwei-naechte-in-voller-laenge-lokschuppen-sonntag
