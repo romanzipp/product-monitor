@@ -56,11 +56,32 @@ spec:
             # Chrome needs a writable shared-memory mount or it crashes under load.
             - name: dshm
               mountPath: /dev/shm
+            - name: chromium-flags
+              mountPath: /etc/chromium.d/zz-no-google
+              subPath: zz-no-google
       volumes:
         - name: dshm
           emptyDir:
             medium: Memory
             sizeLimit: 256Mi
+        - name: chromium-flags
+          configMap:
+            name: {{ include "product-monitor.fullname" . }}-flaresolverr
+---
+# Sourced by Debian's /usr/bin/chromium launcher. Stops Chromium's own calls to
+# Google (account lookup, component updates, preconnects) on every browser start.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "product-monitor.fullname" . }}-flaresolverr
+  labels:
+    {{- include "product-monitor.labels" . | nindent 4 }}
+    app.kubernetes.io/component: flaresolverr
+data:
+  zz-no-google: |
+    unset GOOGLE_API_KEY GOOGLE_DEFAULT_CLIENT_ID GOOGLE_DEFAULT_CLIENT_SECRET
+    # set -- instead of CHROMIUM_FLAGS: the launcher word-splits that, and the resolver rule has spaces.
+    set -- "$@" --disable-background-networking --disable-component-update --disable-sync "--host-resolver-rules=MAP *.google.com ~NOTFOUND, MAP google.com ~NOTFOUND"
 ---
 apiVersion: v1
 kind: Service
